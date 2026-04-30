@@ -32,6 +32,7 @@
           <div 
             class="amount-display"
             :class="{ expense: billForm.is_expense, income: !billForm.is_expense }"
+            @click="showKeyboard = true"
           >
             ¥{{ billForm.amount || '0.00' }}
           </div>

@@ -46,6 +46,41 @@
       
       <div class="card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <h3 style="font-size: 16px; color: #1f2937;">收支趋势</h3>
+          <div class="period-toggle">
+            <div 
+              class="period-item"
+              :class="{ active: chartPeriod === 'week' }"
+              @click="chartPeriod = 'week'; fetchDailyStats()"
+            >
+              本周
+            </div>
+            <div 
+              class="period-item"
+              :class="{ active: chartPeriod === 'month' }"
+              @click="chartPeriod = 'month'; fetchDailyStats()"
+            >
+              本月
+            </div>
+          </div>
+        </div>
+        
+        <div class="chart-container" ref="chartRef"></div>
+        
+        <div style="display: flex; justify-content: center; gap: 20px; margin-top: 12px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="width: 12px; height: 12px; background: #ef4444; border-radius: 2px;"></div>
+            <span style="font-size: 12px; color: #6b7280;">支出</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="width: 12px; height: 12px; background: #10b981; border-radius: 2px;"></div>
+            <span style="font-size: 12px; color: #6b7280;">收入</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <h3 style="font-size: 16px; color: #1f2937;">最近账单</h3>
           <span v-if="bills.length > 0" style="font-size: 13px; color: #667eea; cursor: pointer;" @click="showAllBills = !showAllBills">
             {{ showAllBills ? '收起' : '查看全部' }}
@@ -111,14 +146,18 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import * as echarts from 'echarts'
 import api from '@/services/api'
-import { showToast, showConfirmDialog } from 'vant'
+import { showToast } from 'vant'
 
 const loading = ref(false)
 const stats = ref(null)
 const bills = ref([])
 const showAllBills = ref(false)
+const chartPeriod = ref('week')
+const chartRef = ref(null)
+let chartInstance = null
 
 const displayBills = computed(() => {
   if (showAllBills.value) {
@@ -146,6 +185,21 @@ const fetchStats = async () => {
   }
 }
 
+const fetchDailyStats = async () => {
+  try {
+    const params = { period: chartPeriod.value }
+    if (chartPeriod.value === 'month') {
+      const now = new Date()
+      params.year = now.getFullYear()
+      params.month = now.getMonth() + 1
+    }
+    const response = await api.get('/bills/daily-stats', { params })
+    updateChart(response.data.data || [])
+  } catch (error) {
+    console.error('获取每日统计失败:', error)
+  }
+}
+
 const fetchBills = async () => {
   loading.value = true
   try {
@@ -159,8 +213,185 @@ const fetchBills = async () => {
   }
 }
 
+const initChart = () => {
+  if (!chartRef.value) return
+  chartInstance = echarts.init(chartRef.value)
+  
+  const handleResize = () => {
+    chartInstance?.resize()
+  }
+  window.addEventListener('resize', handleResize)
+  
+  chartInstance.setOption({
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(255, 255, 255, 0.95)',
+      borderColor: '#e5e7eb',
+      borderWidth: 1,
+      textStyle: {
+        color: '#374151'
+      },
+      formatter: (params) => {
+        let result = `<div style="font-weight: 600; margin-bottom: 8px;">${params[0].name}</div>`
+        params.forEach(item => {
+          const color = item.seriesName === '支出' ? '#ef4444' : '#10b981'
+          result += `<div style="display: flex; justify-content: space-between; gap: 20px;">
+            <span>${item.marker} ${item.seriesName}</span>
+            <span style="font-weight: 600; color: ${color};">¥${item.value.toFixed(2)}</span>
+          </div>`
+        })
+        return result
+      }
+    },
+    grid: {
+      left: '3%',
+      right: '4%',
+      bottom: '3%',
+      top: '10%',
+      containLabel: true
+    },
+    xAxis: {
+      type: 'category',
+      data: [],
+      axisLabel: {
+        fontSize: 11,
+        color: '#6b7280'
+      },
+      axisLine: {
+        lineStyle: {
+          color: '#e5e7eb'
+        }
+      },
+      axisTick: {
+        show: false
+      }
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: {
+        lineStyle: {
+          color: '#f3f4f6',
+          type: 'dashed'
+        }
+      },
+      axisLabel: {
+        fontSize: 10,
+        color: '#9ca3af',
+        formatter: (value) => {
+          if (value >= 10000) {
+            return (value / 10000).toFixed(1) + 'w'
+          }
+          return value
+        }
+      },
+      axisLine: {
+        show: false
+      },
+      axisTick: {
+        show: false
+      }
+    },
+    series: [
+      {
+        name: '支出',
+        type: 'bar',
+        barWidth: '30%',
+        data: [],
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#fca5a5' },
+            { offset: 1, color: '#ef4444' }
+          ]),
+          borderRadius: [4, 4, 0, 0]
+        }
+      },
+      {
+        name: '收入',
+        type: 'bar',
+        barWidth: '30%',
+        data: [],
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#6ee7b7' },
+            { offset: 1, color: '#10b981' }
+          ]),
+          borderRadius: [4, 4, 0, 0]
+        }
+      }
+    ]
+  })
+}
+
+const updateChart = (data) => {
+  if (!chartInstance) return
+  
+  const labels = data.map(item => item.label)
+  const expenses = data.map(item => item.expense)
+  const incomes = data.map(item => item.income)
+  
+  chartInstance.setOption({
+    xAxis: {
+      data: labels
+    },
+    series: [
+      {
+        name: '支出',
+        data: expenses
+      },
+      {
+        name: '收入',
+        data: incomes
+      }
+    ]
+  })
+}
+
+watch(chartPeriod, () => {
+  nextTick(() => {
+    chartInstance?.resize()
+  })
+})
+
 onMounted(() => {
   fetchStats()
+  fetchDailyStats()
   fetchBills()
+  nextTick(() => {
+    initChart()
+  })
+})
+
+onUnmounted(() => {
+  chartInstance?.dispose()
 })
 </script>
+
+<style scoped>
+.period-toggle {
+  display: flex;
+  background: #f3f4f6;
+  border-radius: 20px;
+  padding: 3px;
+}
+
+.period-item {
+  padding: 6px 16px;
+  font-size: 13px;
+  color: #6b7280;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.period-item.active {
+  background: white;
+  color: #667eea;
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.chart-container {
+  width: 100%;
+  height: 220px;
+}
+</style>
