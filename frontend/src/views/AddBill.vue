@@ -30,15 +30,34 @@
         
         <div class="amount-input">
           <div 
+            v-if="isMobile"
             class="amount-display"
             :class="{ expense: billForm.is_expense, income: !billForm.is_expense }"
             @click="showKeyboard = true"
           >
             ¥{{ billForm.amount || '0.00' }}
           </div>
+          <div 
+            v-else
+            class="amount-input-wrapper"
+            :class="{ expense: billForm.is_expense, income: !billForm.is_expense }"
+          >
+            <span class="currency-symbol">¥</span>
+            <input 
+              ref="amountInputRef"
+              v-model="billForm.amount"
+              type="text"
+              inputmode="decimal"
+              class="amount-input-field"
+              placeholder="0.00"
+              @input="onAmountInput"
+              @keydown="onAmountKeydown"
+            />
+          </div>
         </div>
         
         <van-number-keyboard
+          v-if="isMobile"
           v-model="keyboardValue"
           :show="showKeyboard"
           :extra-key="'.'"
@@ -165,7 +184,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useUserStore } from '@/stores/user'
 import api from '@/services/api'
 import { showToast } from 'vant'
@@ -178,6 +197,9 @@ const showCalendar = ref(false)
 const showAddCategory = ref(false)
 const newCategoryName = ref('')
 const submitting = ref(false)
+const amountInputRef = ref(null)
+
+const isMobile = ref(window.innerWidth <= 768 || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent))
 
 const categories = ref([])
 const budgetCheck = ref({
@@ -232,6 +254,42 @@ const onKeyboardDelete = () => {
   if (keyboardValue.value.length > 0) {
     keyboardValue.value = keyboardValue.value.slice(0, -1)
     billForm.amount = keyboardValue.value
+  }
+}
+
+const onAmountInput = (e) => {
+  let value = e.target.value
+  
+  value = value.replace(/[^\d.]/g, '')
+  
+  const dotCount = (value.match(/\./g) || []).length
+  if (dotCount > 1) {
+    const firstDotIndex = value.indexOf('.')
+    value = value.substring(0, firstDotIndex + 1) + value.substring(firstDotIndex + 1).replace(/\./g, '')
+  }
+  
+  if (value.includes('.')) {
+    const parts = value.split('.')
+    if (parts[1] && parts[1].length > 2) {
+      value = parts[0] + '.' + parts[1].substring(0, 2)
+    }
+  }
+  
+  billForm.amount = value
+  nextTick(() => {
+    if (amountInputRef.value) {
+      amountInputRef.value.value = value
+    }
+  })
+}
+
+const onAmountKeydown = (e) => {
+  if (!/[\d.]|Backspace|Delete|ArrowLeft|ArrowRight|Tab|Enter/.test(e.key)) {
+    e.preventDefault()
+  }
+  
+  if (e.key === '.' && billForm.amount.includes('.')) {
+    e.preventDefault()
   }
 }
 
@@ -344,9 +402,89 @@ const submitBill = async () => {
   }
 }
 
+const handleResize = () => {
+  isMobile.value = window.innerWidth <= 768 || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+}
+
 onMounted(() => {
   loadCategories()
   checkBudget()
   syncTime()
+  window.addEventListener('resize', handleResize)
 })
 </script>
+
+<style scoped>
+.amount-input-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border-radius: 12px;
+  transition: all 0.3s ease;
+}
+
+.amount-input-wrapper.expense {
+  background: rgba(239, 68, 68, 0.05);
+  border: 2px solid rgba(239, 68, 68, 0.2);
+}
+
+.amount-input-wrapper.income {
+  background: rgba(16, 185, 129, 0.05);
+  border: 2px solid rgba(16, 185, 129, 0.2);
+}
+
+.amount-input-wrapper:focus-within {
+  border-color: #667eea;
+  background: rgba(102, 126, 234, 0.05);
+}
+
+.currency-symbol {
+  font-size: 36px;
+  font-weight: 700;
+  margin-right: 8px;
+  color: inherit;
+}
+
+.amount-input-wrapper.expense .currency-symbol {
+  color: #ef4444;
+}
+
+.amount-input-wrapper.income .currency-symbol {
+  color: #10b981;
+}
+
+.amount-input-field {
+  font-size: 48px;
+  font-weight: 700;
+  background: transparent;
+  border: none;
+  outline: none;
+  text-align: center;
+  min-width: 150px;
+  color: inherit;
+}
+
+.amount-input-wrapper.expense .amount-input-field {
+  color: #ef4444;
+}
+
+.amount-input-wrapper.income .amount-input-field {
+  color: #10b981;
+}
+
+.amount-input-field::placeholder {
+  color: #9ca3af;
+  opacity: 0.5;
+}
+
+.amount-input-field::-webkit-outer-spin-button,
+.amount-input-field::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.amount-input-field[type=number] {
+  -moz-appearance: textfield;
+}
+</style>
