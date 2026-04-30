@@ -64,12 +64,44 @@
             <span style="font-size: 14px; color: #374151; font-weight: 500;">转动次数</span>
             <span style="font-size: 14px; color: #667eea; font-weight: 600;">{{ spinCount }} 次</span>
           </div>
-          <van-stepper 
-            v-model="spinCount" 
-            :min="1" 
-            :max="10"
-            :disable-input="true"
-          />
+          
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+            <div 
+              v-for="num in [1, 2, 3, 5, 10]" 
+              :key="num"
+              class="count-btn"
+              :class="{ active: spinCount === num }"
+              @click="spinCount = num"
+            >
+              {{ num }}
+            </div>
+          </div>
+          
+          <div style="display: flex; align-items: center; justify-content: center; gap: 16px;">
+            <button 
+              class="stepper-btn"
+              :disabled="spinCount <= 1"
+              @click="spinCount = Math.max(1, spinCount - 1)"
+            >
+              <van-icon name="minus" size="16" />
+            </button>
+            <div class="stepper-value">
+              <input 
+                v-model.number="spinCount" 
+                type="number"
+                :min="1"
+                :max="10"
+                @input="onSpinCountInput"
+              />
+            </div>
+            <button 
+              class="stepper-btn"
+              :disabled="spinCount >= 10"
+              @click="spinCount = Math.min(10, spinCount + 1)"
+            >
+              <van-icon name="plus" size="16" />
+            </button>
+          </div>
         </div>
         
         <div v-if="spinCount > 1">
@@ -292,6 +324,17 @@ const loadOptions = () => {
   }
 }
 
+const onSpinCountInput = (e) => {
+  let value = parseInt(e.target.value)
+  if (isNaN(value) || value < 1) {
+    spinCount.value = 1
+  } else if (value > 10) {
+    spinCount.value = 10
+  } else {
+    spinCount.value = value
+  }
+}
+
 const getRandomIndex = (usedIndices, totalOptions, canDuplicate) => {
   if (canDuplicate || usedIndices.length === 0) {
     return Math.floor(Math.random() * totalOptions)
@@ -389,6 +432,87 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.count-btn {
+  padding: 8px 20px;
+  background: #f3f4f6;
+  border: 2px solid #e5e7eb;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.count-btn:hover {
+  border-color: #667eea;
+  background: rgba(102, 126, 234, 0.05);
+}
+
+.count-btn.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-color: transparent;
+}
+
+.stepper-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #e5e7eb;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #6b7280;
+}
+
+.stepper-btn:hover:not(:disabled) {
+  border-color: #667eea;
+  color: #667eea;
+}
+
+.stepper-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stepper-value {
+  min-width: 60px;
+  text-align: center;
+}
+
+.stepper-value input {
+  width: 100%;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: #667eea;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.stepper-value input:hover,
+.stepper-value input:focus {
+  background: rgba(102, 126, 234, 0.05);
+}
+
+.stepper-value input::-webkit-outer-spin-button,
+.stepper-value input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.stepper-value input[type=number] {
+  -moz-appearance: textfield;
+}
+
 .multi-result-list {
   width: 100%;
   max-height: 200px;
