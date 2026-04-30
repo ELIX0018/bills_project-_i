@@ -30,15 +30,6 @@
         
         <div class="amount-input">
           <div 
-            v-if="isMobile"
-            class="amount-display"
-            :class="{ expense: billForm.is_expense, income: !billForm.is_expense }"
-            @click="showKeyboard = true"
-          >
-            ¥{{ billForm.amount || '0.00' }}
-          </div>
-          <div 
-            v-else
             class="amount-input-wrapper"
             :class="{ expense: billForm.is_expense, income: !billForm.is_expense }"
           >
@@ -55,16 +46,6 @@
             />
           </div>
         </div>
-        
-        <van-number-keyboard
-          v-if="isMobile"
-          v-model="keyboardValue"
-          :show="showKeyboard"
-          :extra-key="'.'"
-          @blur="showKeyboard = false"
-          @input="onKeyboardInput"
-          @delete="onKeyboardDelete"
-        />
       </div>
       
       <div class="card">
@@ -191,15 +172,11 @@ import { showToast } from 'vant'
 
 const userStore = useUserStore()
 
-const showKeyboard = ref(false)
-const keyboardValue = ref('')
 const showCalendar = ref(false)
 const showAddCategory = ref(false)
 const newCategoryName = ref('')
 const submitting = ref(false)
 const amountInputRef = ref(null)
-
-const isMobile = ref(window.innerWidth <= 768 || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent))
 
 const categories = ref([])
 const budgetCheck = ref({
@@ -229,33 +206,6 @@ const currentTime = computed(() => {
   }
   return userStore.formatCurrentTime()
 })
-
-const onKeyboardInput = (value) => {
-  if (value === '.' && keyboardValue.value.includes('.')) return
-  if (keyboardValue.value === '' && value === '0') {
-    keyboardValue.value = '0'
-    billForm.amount = '0'
-    return
-  }
-  if (keyboardValue.value === '0' && value !== '.') {
-    keyboardValue.value = value
-    billForm.amount = value
-    return
-  }
-  if (keyboardValue.value.includes('.')) {
-    const parts = keyboardValue.value.split('.')
-    if (parts[1] && parts[1].length >= 2) return
-  }
-  keyboardValue.value += value
-  billForm.amount = keyboardValue.value
-}
-
-const onKeyboardDelete = () => {
-  if (keyboardValue.value.length > 0) {
-    keyboardValue.value = keyboardValue.value.slice(0, -1)
-    billForm.amount = keyboardValue.value
-  }
-}
 
 const onAmountInput = (e) => {
   let value = e.target.value
@@ -392,7 +342,6 @@ const submitBill = async () => {
     
     billForm.amount = ''
     billForm.description = ''
-    keyboardValue.value = ''
     
     checkBudget()
   } catch (error) {
@@ -402,15 +351,10 @@ const submitBill = async () => {
   }
 }
 
-const handleResize = () => {
-  isMobile.value = window.innerWidth <= 768 || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
-}
-
 onMounted(() => {
   loadCategories()
   checkBudget()
   syncTime()
-  window.addEventListener('resize', handleResize)
 })
 </script>
 
