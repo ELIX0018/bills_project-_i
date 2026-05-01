@@ -81,7 +81,10 @@
       
       <div class="card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-          <h3 style="font-size: 16px; color: #1f2937;">最近账单</h3>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <h3 style="font-size: 16px; color: #1f2937; margin: 0;">最近账单</h3>
+            <van-tag size="small" type="primary" plain style="font-size: 11px;">左滑可删除</van-tag>
+          </div>
           <span v-if="bills.length > 0" style="font-size: 13px; color: #667eea; cursor: pointer;" @click="showAllBills = !showAllBills">
             {{ showAllBills ? '收起' : '查看全部' }}
           </span>
