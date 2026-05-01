@@ -43,6 +43,12 @@ const routes = [
     name: 'Plan',
     component: () => import('@/views/Plan.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/import-export',
+    name: 'ImportExport',
+    component: () => import('@/views/ImportExport.vue'),
+    meta: { requiresAuth: true }
   }
 ]
 

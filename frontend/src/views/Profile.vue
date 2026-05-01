@@ -27,6 +27,15 @@
             </template>
           </van-cell>
           <van-cell 
+            title="数据导入导出" 
+            is-link 
+            @click="$router.push('/import-export')"
+          >
+            <template #icon>
+              <van-icon name="upgrade" size="20" color="#667eea" />
+            </template>
+          </van-cell>
+          <van-cell 
             title="校准时间" 
             is-link 
             @click="syncTime"

@@ -105,40 +105,51 @@
         </div>
         
         <div v-else>
-          <div 
+          <van-swipe-cell 
             v-for="bill in displayBills" 
             :key="bill.id"
-            style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f3f4f6;"
+            :right-width="65"
           >
-            <div style="display: flex; align-items: center; flex: 1;">
-              <div 
-                :style="{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginRight: '12px',
-                  background: bill.is_expense ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                  color: bill.is_expense ? '#ef4444' : '#10b981'
-                }"
-              >
-                <van-icon :name="bill.is_expense ? 'shopping-cart-o' : 'money-circle-o'" size="20" />
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f3f4f6; background: white;">
+              <div style="display: flex; align-items: center; flex: 1;">
+                <div 
+                  :style="{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginRight: '12px',
+                    background: bill.is_expense ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
+                    color: bill.is_expense ? '#ef4444' : '#10b981'
+                  }"
+                >
+                  <van-icon :name="bill.is_expense ? 'shopping-cart-o' : 'money-circle-o'" size="20" />
+                </div>
+                <div>
+                  <div style="font-size: 15px; color: #1f2937; font-weight: 500;">{{ bill.category }}</div>
+                  <div style="font-size: 12px; color: #9ca3af; margin-top: 2px;">
+                    {{ bill.description || '无备注' }} · {{ formatTime(bill.created_at) }}
+                  </div>
+                </div>
               </div>
-              <div>
-                <div style="font-size: 15px; color: #1f2937; font-weight: 500;">{{ bill.category }}</div>
-                <div style="font-size: 12px; color: #9ca3af; margin-top: 2px;">
-                  {{ bill.description || '无备注' }} · {{ formatTime(bill.created_at) }}
+              <div style="text-align: right;">
+                <div :class="bill.is_expense ? 'expense-color' : 'income-color'" style="font-size: 16px; font-weight: 600;">
+                  {{ bill.is_expense ? '-' : '+' }}¥{{ bill.amount?.toFixed(2) }}
                 </div>
               </div>
             </div>
-            <div style="text-align: right;">
-              <div :class="bill.is_expense ? 'expense-color' : 'income-color'" style="font-size: 16px; font-weight: 600;">
-                {{ bill.is_expense ? '-' : '+' }}¥{{ bill.amount?.toFixed(2) }}
-              </div>
-            </div>
-          </div>
+            <template #right>
+              <van-button 
+                square 
+                text="删除" 
+                type="danger" 
+                style="height: 100%;"
+                @click="handleDeleteBill(bill)"
+              />
+            </template>
+          </van-swipe-cell>
         </div>
       </div>
     </div>
@@ -149,7 +160,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import api from '@/services/api'
-import { showToast } from 'vant'
+import { showToast, showConfirmDialog } from 'vant'
 
 const loading = ref(false)
 const stats = ref(null)
@@ -210,6 +221,27 @@ const fetchBills = async () => {
     showToast('获取账单列表失败')
   } finally {
     loading.value = false
+  }
+}
+
+const handleDeleteBill = async (bill) => {
+  try {
+    await showConfirmDialog({
+      title: '确认删除',
+      message: `确定要删除这笔 ${bill.is_expense ? '支出' : '收入'} 记录吗？\n金额: ¥${bill.amount.toFixed(2)}`
+    })
+    
+    await api.delete(`/bills/${bill.id}`)
+    showToast('删除成功')
+    
+    bills.value = bills.value.filter(b => b.id !== bill.id)
+    fetchStats()
+    fetchDailyStats()
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除账单失败:', error)
+      showToast(error.response?.data?.error || '删除失败')
+    }
   }
 }
 
