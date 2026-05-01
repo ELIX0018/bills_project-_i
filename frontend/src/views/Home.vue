@@ -83,7 +83,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <h3 style="font-size: 16px; color: #1f2937; margin: 0;">最近账单</h3>
-            <van-tag size="small" type="primary" plain style="font-size: 11px;">左滑可删除</van-tag>
+            <van-tag size="small" type="primary" plain style="font-size: 11px;">点击/左滑可删除</van-tag>
           </div>
           <span v-if="bills.length > 0" style="font-size: 13px; color: #667eea; cursor: pointer;" @click="showAllBills = !showAllBills">
             {{ showAllBills ? '收起' : '查看全部' }}
@@ -113,7 +113,10 @@
             :key="bill.id"
             :right-width="65"
           >
-            <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f3f4f6; background: white;">
+            <div 
+              style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f3f4f6; background: white; cursor: pointer;"
+              @click="showBillActions(bill)"
+            >
               <div style="display: flex; align-items: center; flex: 1;">
                 <div 
                   :style="{
@@ -137,7 +140,8 @@
                   </div>
                 </div>
               </div>
-              <div style="text-align: right;">
+              <div style="text-align: right; display: flex; align-items: center; gap: 8px;">
+                <van-icon name="ellipsis" size="16" color="#c9ccd4" />
                 <div :class="bill.is_expense ? 'expense-color' : 'income-color'" style="font-size: 16px; font-weight: 600;">
                   {{ bill.is_expense ? '-' : '+' }}¥{{ bill.amount?.toFixed(2) }}
                 </div>
@@ -154,6 +158,13 @@
             </template>
           </van-swipe-cell>
         </div>
+        
+        <van-action-sheet 
+          v-model:show="showActions" 
+          :actions="actions" 
+          cancel-text="取消"
+          @select="onActionSelect"
+        />
       </div>
     </div>
   </div>
@@ -173,6 +184,12 @@ const chartPeriod = ref('week')
 const chartRef = ref(null)
 let chartInstance = null
 
+const showActions = ref(false)
+const selectedBill = ref(null)
+const actions = ref([
+  { name: '删除', color: '#ee0a24' }
+])
+
 const displayBills = computed(() => {
   if (showAllBills.value) {
     return bills.value
@@ -188,6 +205,17 @@ const formatTime = (timeStr) => {
   const hours = String(date.getHours()).padStart(2, '0')
   const minutes = String(date.getMinutes()).padStart(2, '0')
   return `${month}-${day} ${hours}:${minutes}`
+}
+
+const showBillActions = (bill) => {
+  selectedBill.value = bill
+  showActions.value = true
+}
+
+const onActionSelect = (action, index) => {
+  if (index === 0 && selectedBill.value) {
+    handleDeleteBill(selectedBill.value)
+  }
 }
 
 const fetchStats = async () => {
@@ -229,6 +257,7 @@ const fetchBills = async () => {
 
 const handleDeleteBill = async (bill) => {
   try {
+    showActions.value = false
     await showConfirmDialog({
       title: '确认删除',
       message: `确定要删除这笔 ${bill.is_expense ? '支出' : '收入'} 记录吗？\n金额: ¥${bill.amount.toFixed(2)}`

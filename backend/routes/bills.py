@@ -278,7 +278,21 @@ def import_alipay():
         return jsonify({'error': '请上传CSV格式的文件'}), 400
     
     try:
-        file_content = file.read().decode('utf-8-sig')
+        raw_content = file.read()
+        
+        file_content = None
+        encodings_to_try = ['utf-8-sig', 'utf-8', 'gbk', 'gb2312', 'gb18030', 'big5']
+        
+        for encoding in encodings_to_try:
+            try:
+                file_content = raw_content.decode(encoding)
+                break
+            except (UnicodeDecodeError, LookupError):
+                continue
+        
+        if file_content is None:
+            return jsonify({'error': '无法识别文件编码，请确保是支付宝导出的CSV文件'}), 400
+        
         csv_file = io.StringIO(file_content)
         reader = csv.reader(csv_file)
         
