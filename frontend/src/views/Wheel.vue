@@ -38,14 +38,14 @@
         </div>
       </div>
       
-      <div style="margin-top: 30px; text-align: center;">
+      <div style="margin-top: 20px; text-align: center;">
         <button 
           class="btn-primary"
           :disabled="spinning || displayOptions.length < 2"
           @click="startSpin"
           style="padding: 14px 50px; font-size: 17px;"
         >
-          {{ spinning ? '转动中...' : '开始抽奖' }}
+          {{ spinning ? '转动中...' : spinCount > 1 ? `转动 ${spinCount} 次` : '开始抽奖' }}
         </button>
         <p v-if="displayOptions.length < 2" style="margin-top: 10px; color: #9ca3af; font-size: 14px;">
           请至少添加2个选项
@@ -54,6 +54,73 @@
     </div>
     
     <div style="padding: 16px;">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <h3 style="font-size: 16px; color: #1f2937;">转动设置</h3>
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <span style="font-size: 14px; color: #374151; font-weight: 500;">转动次数</span>
+            <span style="font-size: 14px; color: #667eea; font-weight: 600;">{{ spinCount }} 次</span>
+          </div>
+          
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+            <div 
+              v-for="num in [1, 2, 3, 5, 10]" 
+              :key="num"
+              class="count-btn"
+              :class="{ active: spinCount === num }"
+              @click="spinCount = num"
+            >
+              {{ num }}
+            </div>
+          </div>
+          
+          <div style="display: flex; align-items: center; justify-content: center; gap: 16px;">
+            <button 
+              class="stepper-btn"
+              :disabled="spinCount <= 1"
+              @click="spinCount = Math.max(1, spinCount - 1)"
+            >
+              <van-icon name="minus" size="16" />
+            </button>
+            <div class="stepper-value">
+              <input 
+                v-model.number="spinCount" 
+                type="number"
+                :min="1"
+                :max="10"
+                @input="onSpinCountInput"
+              />
+            </div>
+            <button 
+              class="stepper-btn"
+              :disabled="spinCount >= 10"
+              @click="spinCount = Math.min(10, spinCount + 1)"
+            >
+              <van-icon name="plus" size="16" />
+            </button>
+          </div>
+        </div>
+        
+        <div v-if="spinCount > 1">
+          <van-cell-group inset>
+            <van-cell title="允许重复结果" value-align="right">
+              <template #right-icon>
+                <van-switch 
+                  v-model="allowDuplicate" 
+                  active-color="#667eea"
+                />
+              </template>
+            </van-cell>
+          </van-cell-group>
+          <p v-if="!allowDuplicate && displayOptions.length < spinCount" style="margin-top: 10px; font-size: 12px; color: #f59e0b;">
+            ⚠️ 当前选项数量({{ displayOptions.length }})少于转动次数({{ spinCount }})，将自动允许重复
+          </p>
+        </div>
+      </div>
+      
       <div class="card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <h3 style="font-size: 16px; color: #1f2937;">选项设置</h3>
@@ -127,10 +194,24 @@
     
     <van-popup v-model:show="showResult" round style="width: 85%; max-width: 360px;">
       <div class="result-popup">
-        <div class="result-icon">🎉</div>
-        <div class="result-title">今天吃什么</div>
-        <div class="result-text">{{ resultText }}</div>
-        <button class="btn-primary" style="padding: 12px 40px;" @click="showResult = false">
+        <div class="result-icon">{{ spinResults.length > 1 ? '🎊' : '🎉' }}</div>
+        <div class="result-title">
+          {{ spinResults.length > 1 ? `转动 ${spinResults.length} 次结果` : '今天吃什么' }}
+        </div>
+        <div v-if="spinResults.length === 1" class="result-text">
+          {{ spinResults[0] }}
+        </div>
+        <div v-else class="multi-result-list">
+          <div 
+            v-for="(result, index) in spinResults" 
+            :key="index"
+            class="multi-result-item"
+          >
+            <span class="result-index">第{{ index + 1 }}次</span>
+            <span class="result-value">{{ result }}</span>
+          </div>
+        </div>
+        <button class="btn-primary" style="padding: 12px 40px; margin-top: 20px;" @click="showResult = false">
           确定
         </button>
       </div>
@@ -150,7 +231,9 @@ const showAddOption = ref(false)
 const rotation = ref(0)
 const spinning = ref(false)
 const showResult = ref(false)
-const resultText = ref('')
+const spinResults = ref([])
+const spinCount = ref(1)
+const allowDuplicate = ref(false)
 
 const colors = [
   '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4',
@@ -241,6 +324,36 @@ const loadOptions = () => {
   }
 }
 
+const onSpinCountInput = (e) => {
+  let value = parseInt(e.target.value)
+  if (isNaN(value) || value < 1) {
+    spinCount.value = 1
+  } else if (value > 10) {
+    spinCount.value = 10
+  } else {
+    spinCount.value = value
+  }
+}
+
+const getRandomIndex = (usedIndices, totalOptions, canDuplicate) => {
+  if (canDuplicate || usedIndices.length === 0) {
+    return Math.floor(Math.random() * totalOptions)
+  }
+  
+  let available = []
+  for (let i = 0; i < totalOptions; i++) {
+    if (!usedIndices.includes(i)) {
+      available.push(i)
+    }
+  }
+  
+  if (available.length === 0) {
+    return Math.floor(Math.random() * totalOptions)
+  }
+  
+  return available[Math.floor(Math.random() * available.length)]
+}
+
 const startSpin = () => {
   if (spinning.value) return
   if (displayOptions.value.length < 2) {
@@ -249,44 +362,183 @@ const startSpin = () => {
   }
   
   spinning.value = true
+  spinResults.value = []
   
-  const targetIndex = Math.floor(Math.random() * displayOptions.value.length)
-  const anglePerOption = 360 / displayOptions.value.length
+  const usedIndices = []
+  const canDuplicate = allowDuplicate.value || displayOptions.value.length < spinCount.value
   
-  const fullRotations = 5 + Math.floor(Math.random() * 3)
-  const targetAngle = fullRotations * 360 + (displayOptions.value.length - 1 - targetIndex) * anglePerOption + anglePerOption / 2
+  let currentRotation = rotation.value
+  const totalSpins = spinCount.value
+  let completedSpins = 0
   
-  const startRotation = rotation.value % 360
-  const totalRotation = startRotation + targetAngle + (360 - (startRotation % 360))
-  
-  const duration = 4000
-  const startTime = Date.now()
-  const startVal = rotation.value
-  const changeVal = totalRotation - startVal
-  
-  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3)
-  
-  const animate = () => {
-    const elapsed = Date.now() - startTime
-    const progress = Math.min(elapsed / duration, 1)
-    const easedProgress = easeOutCubic(progress)
+  const spinOnce = () => {
+    const targetIndex = getRandomIndex(usedIndices, displayOptions.value.length, canDuplicate)
     
-    rotation.value = startVal + changeVal * easedProgress
-    
-    if (progress < 1) {
-      requestAnimationFrame(animate)
-    } else {
-      spinning.value = false
-      const correctedIndex = (targetIndex - 1 + displayOptions.value.length) % displayOptions.value.length
-      resultText.value = displayOptions.value[correctedIndex]
-      showResult.value = true
+    if (!canDuplicate && !usedIndices.includes(targetIndex)) {
+      usedIndices.push(targetIndex)
     }
+    
+    const anglePerOption = 360 / displayOptions.value.length
+    
+    const fullRotations = 3 + Math.floor(Math.random() * 2)
+    const targetAngle = fullRotations * 360 + (displayOptions.value.length - 1 - targetIndex) * anglePerOption + anglePerOption / 2
+    
+    const startRotation = currentRotation % 360
+    const totalRotation = startRotation + targetAngle + (360 - (startRotation % 360))
+    
+    const duration = completedSpins === totalSpins - 1 ? 3000 : 1500
+    const startTime = Date.now()
+    const startVal = currentRotation
+    const changeVal = totalRotation - startVal
+    
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3)
+    
+    const animate = () => {
+      const elapsed = Date.now() - startTime
+      const progress = Math.min(elapsed / duration, 1)
+      const easedProgress = easeOutCubic(progress)
+      
+      currentRotation = startVal + changeVal * easedProgress
+      rotation.value = currentRotation
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate)
+      } else {
+        const correctedIndex = (targetIndex - 1 + displayOptions.value.length) % displayOptions.value.length
+        spinResults.value.push(displayOptions.value[correctedIndex])
+        
+        completedSpins++
+        
+        if (completedSpins < totalSpins) {
+          setTimeout(() => {
+            spinOnce()
+          }, 300)
+        } else {
+          spinning.value = false
+          showResult.value = true
+        }
+      }
+    }
+    
+    animate()
   }
   
-  animate()
+  spinOnce()
 }
 
 onMounted(() => {
   loadOptions()
 })
 </script>
+
+<style scoped>
+.count-btn {
+  padding: 8px 20px;
+  background: #f3f4f6;
+  border: 2px solid #e5e7eb;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.count-btn:hover {
+  border-color: #667eea;
+  background: rgba(102, 126, 234, 0.05);
+}
+
+.count-btn.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-color: transparent;
+}
+
+.stepper-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #e5e7eb;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #6b7280;
+}
+
+.stepper-btn:hover:not(:disabled) {
+  border-color: #667eea;
+  color: #667eea;
+}
+
+.stepper-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stepper-value {
+  min-width: 60px;
+  text-align: center;
+}
+
+.stepper-value input {
+  width: 100%;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: #667eea;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.stepper-value input:hover,
+.stepper-value input:focus {
+  background: rgba(102, 126, 234, 0.05);
+}
+
+.stepper-value input::-webkit-outer-spin-button,
+.stepper-value input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.stepper-value input[type=number] {
+  -moz-appearance: textfield;
+}
+
+.multi-result-list {
+  width: 100%;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.multi-result-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  margin: 8px 0;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.08) 0%, rgba(118, 75, 162, 0.08) 100%);
+  border-radius: 12px;
+  border: 1px solid rgba(102, 126, 234, 0.2);
+}
+
+.result-index {
+  font-size: 13px;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.result-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: #667eea;
+}
+</style>
