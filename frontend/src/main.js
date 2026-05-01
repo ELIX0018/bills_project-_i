@@ -27,7 +27,10 @@ import {
   Divider,
   Empty,
   Loading,
-  Icon
+  Icon,
+  SwipeCell,
+  Uploader,
+  NoticeBar
 } from 'vant'
 import 'vant/lib/index.css'
 import './styles/index.less'
@@ -64,5 +67,8 @@ app.use(Divider)
 app.use(Empty)
 app.use(Loading)
 app.use(Icon)
+app.use(SwipeCell)
+app.use(Uploader)
+app.use(NoticeBar)
 
 app.mount('#app')
