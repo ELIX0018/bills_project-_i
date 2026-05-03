@@ -6,6 +6,27 @@ from extensions import db, jwt
 from datetime import datetime, timedelta
 import calendar
 
+def run_migrations(app):
+    with app.app_context():
+        from sqlalchemy import text
+        
+        try:
+            result = db.session.execute(text("PRAGMA table_info(bill)"))
+            columns = [row[1] for row in result]
+            
+            if 'is_family_expense' not in columns:
+                print("添加列: bill.is_family_expense")
+                db.session.execute(text("ALTER TABLE bill ADD COLUMN is_family_expense BOOLEAN DEFAULT 0"))
+                db.session.commit()
+            
+            if 'family_id' not in columns:
+                print("添加列: bill.family_id")
+                db.session.execute(text("ALTER TABLE bill ADD COLUMN family_id INTEGER"))
+                db.session.commit()
+                
+        except Exception as e:
+            print(f"迁移检查跳过: {e}")
+
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
@@ -17,6 +38,8 @@ def create_app():
     with app.app_context():
         from models import User, Bill, MonthlyPlan, CustomCategory, Family, FamilyMember
         db.create_all()
+    
+    run_migrations(app)
     
     return app
 
