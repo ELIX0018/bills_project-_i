@@ -108,6 +108,7 @@ def add_bill():
     
     is_family_expense = False
     family_id = None
+    updated_family_fund = None
     
     if is_expense and category == FAMILY_EXPENSE_CATEGORY:
         membership = FamilyMember.query.filter_by(user_id=user_id).first()
@@ -120,7 +121,9 @@ def add_bill():
         
         is_family_expense = True
         family_id = family.id
-        family.family_fund -= amount
+        
+        family.family_fund = family.family_fund - amount
+        updated_family_fund = family.family_fund
     
     now = datetime.now()
     created_at = None
@@ -144,10 +147,15 @@ def add_bill():
     db.session.add(bill)
     db.session.commit()
     
-    return jsonify({
+    response_data = {
         'message': '账单添加成功',
         'bill': bill.to_dict()
-    }), 201
+    }
+    
+    if is_family_expense and updated_family_fund is not None:
+        response_data['family_fund'] = updated_family_fund
+    
+    return jsonify(response_data), 201
 
 @bills_bp.route('/daily-stats', methods=['GET'])
 @jwt_required()
@@ -221,6 +229,11 @@ def delete_bill(bill_id):
     
     if not bill:
         return jsonify({'error': '账单不存在'}), 404
+    
+    if bill.is_family_expense and bill.family_id:
+        family = Family.query.get(bill.family_id)
+        if family:
+            family.family_fund = family.family_fund + bill.amount
     
     db.session.delete(bill)
     db.session.commit()
