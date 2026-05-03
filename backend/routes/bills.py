@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from models import Bill, MonthlyPlan, User
+from models import Bill, MonthlyPlan, User, FamilyMember, Family
 from extensions import db
 from datetime import datetime, timedelta
 import calendar
@@ -12,6 +12,7 @@ bills_bp = Blueprint('bills', __name__)
 
 DEFAULT_EXPENSE_CATEGORIES = ['餐饮', '交通', '购物', '娱乐', '医疗', '住房', '教育', '其他支出']
 DEFAULT_INCOME_CATEGORIES = ['工资', '奖金', '投资', '兼职', '其他收入']
+FAMILY_EXPENSE_CATEGORY = '家庭支出'
 
 @bills_bp.route('', methods=['GET'])
 @jwt_required()
@@ -105,6 +106,22 @@ def add_bill():
     is_expense = data.get('is_expense', True)
     category = data.get('category', '其他支出' if is_expense else '其他收入')
     
+    is_family_expense = False
+    family_id = None
+    
+    if is_expense and category == FAMILY_EXPENSE_CATEGORY:
+        membership = FamilyMember.query.filter_by(user_id=user_id).first()
+        if not membership:
+            return jsonify({'error': '您不属于任何家庭，无法使用家庭支出分类'}), 400
+        
+        family = Family.query.get(membership.family_id)
+        if family.family_fund < amount:
+            return jsonify({'error': f'家庭基金不足，当前基金: ¥{family.family_fund:.2f}'}), 400
+        
+        is_family_expense = True
+        family_id = family.id
+        family.family_fund -= amount
+    
     now = datetime.now()
     created_at = None
     if data.get('created_at'):
@@ -118,8 +135,10 @@ def add_bill():
         description=data.get('description', ''),
         category=category,
         is_expense=is_expense,
+        is_family_expense=is_family_expense,
         created_at=created_at if created_at else now,
-        user_id=user_id
+        user_id=user_id,
+        family_id=family_id
     )
     
     db.session.add(bill)

@@ -21,6 +21,12 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/family',
+    name: 'Family',
+    component: () => import('@/views/Family.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/add',
     name: 'AddBill',
     component: () => import('@/views/AddBill.vue'),

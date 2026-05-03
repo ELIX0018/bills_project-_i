@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from models import CustomCategory
+from models import CustomCategory, FamilyMember
 from extensions import db
 
 categories_bp = Blueprint('categories', __name__)
@@ -24,6 +24,8 @@ DEFAULT_INCOME_CATEGORIES = [
     {'id': 'default_inc_5', 'name': '其他收入', 'is_expense': False, 'is_default': True}
 ]
 
+FAMILY_EXPENSE_CATEGORY = {'id': 'family_expense', 'name': '家庭支出', 'is_expense': True, 'is_default': True, 'is_family': True}
+
 @categories_bp.route('', methods=['GET'])
 @jwt_required()
 def get_categories():
@@ -41,7 +43,12 @@ def get_categories():
     
     default_list = DEFAULT_EXPENSE_CATEGORIES if is_expense else DEFAULT_INCOME_CATEGORIES
     
-    all_categories = default_list + custom_list
+    all_categories = list(default_list) + custom_list
+    
+    if is_expense:
+        has_family = FamilyMember.query.filter_by(user_id=user_id).first() is not None
+        if has_family:
+            all_categories.insert(0, FAMILY_EXPENSE_CATEGORY)
     
     return jsonify({
         'categories': all_categories,

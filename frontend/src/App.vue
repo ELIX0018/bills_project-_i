@@ -8,6 +8,12 @@
         </template>
         首页
       </van-tabbar-item>
+      <van-tabbar-item to="/family" name="family">
+        <template #icon="{ active }">
+          <van-icon :name="active ? 'friends-o' : 'friends'" />
+        </template>
+        家庭
+      </van-tabbar-item>
       <van-tabbar-item to="/add" name="add">
         <template #icon>
           <van-icon name="plus" />
@@ -45,6 +51,7 @@ const activeTab = computed({
   get() {
     const path = route.path
     if (path === '/') return 'home'
+    if (path === '/family') return 'family'
     if (path === '/add') return 'add'
     if (path === '/wheel') return 'wheel'
     if (path === '/profile') return 'profile'
